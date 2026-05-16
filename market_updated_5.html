@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لعبة الأسواق الاقتصادية</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .game-header {
+            text-align: center;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-bottom: 2px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .game-header h1 {
+            color: #fff;
+            font-size: 28px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .score-board {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            margin-top: 8px;
+            color: #fff;
+            font-size: 18px;
+        }
+
+        .score-board span {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 5px 20px;
+            border-radius: 20px;
+        }
+
+        .game-area {
+            position: relative;
+            width: 100%;
+            height: calc(100vh - 280px);
+            padding: 10px;
+        }
+
+        .falling-phrase {
+            position: absolute;
+            background: linear-gradient(145deg, #ffffff, #f0f0f0);
+            padding: 14px 18px;
+            border-radius: 12px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+            cursor: grab;
+            font-size: 15px;
+            font-weight: bold;
+            color: #333;
+            max-width: 280px;
+            text-align: center;
+            line-height: 1.6;
+            transition: transform 0.2s, box-shadow 0.2s;
+            z-index: 10;
+            border: 2px solid transparent;
+        }
+
+        .falling-phrase:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+            border-color: #4a90d9;
+        }
+
+        .falling-phrase.dragging {
+            cursor: grabbing;
+            z-index: 1000;
+            transform: scale(1.1);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .falling-phrase.correct {
+            animation: correctAnim 0.6s ease-out;
+            background: linear-gradient(145deg, #a8e6cf, #88d8b0);
+            border-color: #2ecc71;
+        }
+
+        .falling-phrase.wrong {
+            animation: wrongAnim 0.6s ease-out;
+            background: linear-gradient(145deg, #ffb3b3, #ff8080);
+            border-color: #e74c3c;
+        }
+
+        @keyframes correctAnim {
+            0% { transform: scale(1.1); }
+            50% { transform: scale(1.3); opacity: 0.8; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+
+        @keyframes wrongAnim {
+            0% { transform: translateX(0); }
+            20% { transform: translateX(-10px); }
+            40% { transform: translateX(10px); }
+            60% { transform: translateX(-10px); }
+            80% { transform: translateX(10px); }
+            100% { transform: translateX(0) scale(1.1); opacity: 0.7; }
+        }
+
+        .baskets-container {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: space-around;
+            align-items: flex-end;
+            padding: 15px 10px 20px;
+            background: linear-gradient(to top, rgba(0, 0, 0, 0.8), transparent);
+            height: 180px;
+            z-index: 5;
+        }
+
+        .basket {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 22%;
+            transition: all 0.3s ease;
+        }
+
+        .basket-icon {
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 36px;
+            margin-bottom: 8px;
+            transition: all 0.3s ease;
+            position: relative;
+            border: 4px solid transparent;
+        }
+
+        .basket-icon.perfect {
+            background: linear-gradient(145deg, #4a90d9, #357abd);
+            box-shadow: 0 4px 15px rgba(74, 144, 217, 0.5);
+        }
+
+        .basket-icon.monopolistic {
+            background: linear-gradient(145deg, #9b59b6, #7d3c98);
+            box-shadow: 0 4px 15px rgba(155, 89, 182, 0.5);
+        }
+
+        .basket-icon.monopoly {
+            background: linear-gradient(145deg, #e74c3c, #c0392b);
+            box-shadow: 0 4px 15px rgba(231, 76, 60, 0.5);
+        }
+
+        .basket-icon.oligopoly {
+            background: linear-gradient(145deg, #f39c12, #d68910);
+            box-shadow: 0 4px 15px rgba(243, 156, 18, 0.5);
+        }
+
+        .basket-icon.drag-over {
+            transform: scale(1.2);
+            border-color: #fff;
+            box-shadow: 0 0 30px rgba(255, 255, 255, 0.5);
+        }
+
+        .basket-icon.correct-flash {
+            animation: basketCorrect 0.6s ease-out;
+        }
+
+        .basket-icon.wrong-flash {
+            animation: basketWrong 0.6s ease-out;
+        }
+
+        @keyframes basketCorrect {
+            0% { box-shadow: 0 0 0 0 rgba(46, 204, 113, 0.7); }
+            50% { box-shadow: 0 0 30px 10px rgba(46, 204, 113, 0.7); }
+            100% { box-shadow: 0 0 0 0 rgba(46, 204, 113, 0); }
+        }
+
+        @keyframes basketWrong {
+            0% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0.7); }
+            50% { box-shadow: 0 0 30px 10px rgba(231, 76, 60, 0.7); }
+            100% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0); }
+        }
+
+        .basket-label {
+            color: #fff;
+            font-size: 12px;
+            font-weight: bold;
+            text-align: center;
+            background: rgba(255, 255, 255, 0.15);
+            padding: 4px 8px;
+            border-radius: 8px;
+            line-height: 1.4;
+        }
+
+        .basket-count {
+            color: #fff;
+            font-size: 14px;
+            margin-top: 4px;
+            background: rgba(255, 255, 255, 0.2);
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+
+        .start-screen, .end-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+            color: #fff;
+            text-align: center;
+        }
+
+        .start-screen h1 {
+            font-size: 40px;
+            margin-bottom: 10px;
+            background: linear-gradient(to right, #f39c12, #e74c3c, #9b59b6, #4a90d9);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .start-screen p {
+            font-size: 18px;
+            margin-bottom: 30px;
+            max-width: 600px;
+            line-height: 1.8;
+            color: #ccc;
+        }
+
+        .btn {
+            padding: 15px 50px;
+            font-size: 22px;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            font-family: inherit;
+        }
+
+        .btn-start {
+            background: linear-gradient(145deg, #2ecc71, #27ae60);
+            color: #fff;
+            box-shadow: 0 5px 20px rgba(46, 204, 113, 0.4);
+        }
+
+        .btn-start:hover {
+            transform: scale(1.1);
+            box-shadow: 0 8px 30px rgba(46, 204, 113, 0.6);
+        }
+
+        .end-screen h2 {
+            font-size: 36px;
+            margin-bottom: 20px;
+            color: #f39c12;
+        }
+
+        .end-screen .final-score {
+            font-size: 24px;
+            margin-bottom: 30px;
+        }
+
+        .message-popup {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            background: rgba(0, 0, 0, 0.9);
+            color: #fff;
+            padding: 20px 40px;
+            border-radius: 15px;
+            font-size: 24px;
+            font-weight: bold;
+            z-index: 9999;
+            transition: transform 0.3s ease;
+            pointer-events: none;
+        }
+
+        .message-popup.show {
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .particle {
+            position: fixed;
+            pointer-events: none;
+            border-radius: 50%;
+            animation: particleFade 1s ease-out forwards;
+        }
+
+        @keyframes particleFade {
+            0% { opacity: 1; transform: scale(1); }
+            100% { opacity: 0; transform: scale(0) translateY(-50px); }
+        }
+
+        @media (max-width: 768px) {
+            .game-header h1 {
+                font-size: 20px;
+            }
+
+            .basket-icon {
+                width: 65px;
+                height: 65px;
+                font-size: 26px;
+            }
+
+            .basket-label {
+                font-size: 9px;
+            }
+
+            .falling-phrase {
+                font-size: 13px;
+                padding: 10px 14px;
+                max-width: 200px;
+            }
+
+            .baskets-container {
+                height: 140px;
+                padding: 10px 5px 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="start-screen" id="startScreen">
+        <h1>🏛️ لعبة الأسواق الاقتصادية</h1>
+        <p>
+            مرحباً بك في لعبة الأسواق!
+            <br>
+            ستنزل عبارات من أعلى الشاشة، قم بسحب كل عبارة إلى السلة المناسبة.
+            <br>
+            🟦 سلة المنافسة الكاملة &nbsp;&nbsp; 🟪 سلة المنافسة الاحتكارية
+            <br>
+             سلة الاحتكار الكامل &nbsp;&nbsp; 🟨 سلة احتكار القلة
+        </p>
+        <button class="btn btn-start" onclick="startGame()">ابدأ اللعبة 🎮</button>
+    </div>
+
+    <div class="game-header">
+        <h1>️ لعبة الأسواق الاقتصادية</h1>
+        <div class="score-board">
+            <span>✅ الصحيح: <strong id="correctCount">0</strong></span>
+            <span>❌ الخطأ: <strong id="wrongCount">0</strong></span>
+            <span>📝 المتبقي: <strong id="remainingCount">17</strong></span>
+        </div>
+    </div>
+
+
+    <div class="game-area" id="gameArea"></div>
+
+    <div class="baskets-container">
+        <div class="basket" data-category="perfect">
+            <div class="basket-icon perfect" id="basket-perfect">🥬</div>
+            <div class="basket-label">سوق المنافسة الكاملة</div>
+            <div class="basket-count" id="count-perfect">0</div>
+        </div>
+        <div class="basket" data-category="monopolistic">
+            <div class="basket-icon monopolistic" id="basket-monopolistic">🍽️</div>
+            <div class="basket-label">سوق المنافسة الاحتكارية</div>
+            <div class="basket-count" id="count-monopolistic">0</div>
+        </div>
+        <div class="basket" data-category="monopoly">
+            <div class="basket-icon monopoly" id="basket-monopoly">⚡</div>
+            <div class="basket-label">سوق الاحتكار الكامل</div>
+            <div class="basket-count" id="count-monopoly">0</div>
+        </div>
+        <div class="basket" data-category="oligopoly">
+            <div class="basket-icon oligopoly" id="basket-oligopoly"></div>
+            <div class="basket-label">سوق احتكار القلة</div>
+            <div class="basket-count" id="count-oligopoly">0</div>
+        </div>
+    </div>
+
+    <div class="message-popup" id="messagePopup"></div>
+
+    <script>
+        const phrasesData = {
+            perfect: [
+                { text: "سوق يضم عدد كبير من البائعين والمشترين ولا يستطيع اي طرف التحكم في السعر", category: "perfect" },
+                { text: "تجانس السلع", category: "perfect" },
+                { text: "معلومات كاملة لجميع الاطراف عن السعر والكميات المتوافرة", category: "perfect" },
+                { text: "سوق الخضار والفواكه", category: "perfect" }
+            ],
+            monopolistic: [
+                { text: "منتجات غير متجانسة", category: "monopolistic" },
+                { text: "الاسعار تختلف حسب جودة وسمعة المنتج", category: "monopolistic" },
+                { text: "المطاعم", category: "monopolistic" }
+            ],
+            monopoly: [
+                { text: "غياب المنافسة", category: "monopoly" },
+                { text: "ارتفاع الاسعار", category: "monopoly" },
+                { text: "غياب بدائل السلعة او الخدمة", category: "monopoly" },
+                { text: "شركة الكهرباء", category: "monopoly" }
+            ],
+            oligopoly: [
+                { text: "السيطرة على السوق من قبل عدد قليل من الشركات", category: "oligopoly" },
+                { text: "شركات الاتصالات", category: "oligopoly" },
+                { text: "المنافسة جزئية", category: "oligopoly" },
+                { text: "الاسعار غالبا تحت رقابة الحكومة", category: "oligopoly" },
+                { text: "مراقبة المنافسين قبل اتخاذ القرارات", category: "oligopoly" },
+                { text: "التنسيق بين الشركات بصورة مباشرة او غير مباشرة", category: "oligopoly" }
+            ]
+        };
+
+        let allPhrases = [];
+        let score = { correct: 0, wrong: 0 };
+        let speed = 0.5;
+        let gameRunning = false;
+        let draggedElement = null;
+        let dragOffsetX = 0;
+        let dragOffsetY = 0;
+        let activePhrases = [];
+        let animFrameId;
+        let currentPhraseIndex = 0;
+        let currentPhrase = null;
+        let waitingForRetry = false;
+
+        function shuffleArray(arr) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function initGame() {
+            allPhrases = [];
+            for (const cat in phrasesData) {
+                allPhrases = allPhrases.concat(phrasesData[cat]);
+            }
+            shuffleArray(allPhrases);
+            score = { correct: 0, wrong: 0 };
+            currentPhraseIndex = 0;
+            currentPhrase = null;
+            waitingForRetry = false;
+            updateScoreBoard();
+            document.getElementById('count-perfect').textContent = '0';
+            document.getElementById('count-monopolistic').textContent = '0';
+            document.getElementById('count-monopoly').textContent = '0';
+            document.getElementById('count-oligopoly').textContent = '0';
+        }
+
+        function updateScoreBoard() {
+            document.getElementById('correctCount').textContent = score.correct;
+            document.getElementById('wrongCount').textContent = score.wrong;
+            const remaining = Math.max(0, allPhrases.length - currentPhraseIndex);
+            document.getElementById('remainingCount').textContent = remaining;
+        }
+
+        function startGame() {
+            document.getElementById('startScreen').style.display = 'none';
+            initGame();
+            gameRunning = true;
+            spawnNextPhrase();
+            animatePhrases();
+        }
+
+        function spawnNextPhrase() {
+            if (!gameRunning) return;
+            if (currentPhraseIndex >= allPhrases.length) {
+                setTimeout(checkGameEnd, 800);
+                return;
+            }
+            currentPhrase = spawnPhrase(allPhrases[currentPhraseIndex]);
+            currentPhraseIndex++;
+            updateScoreBoard();
+        }
+
+        function spawnPhrase(data) {
+            const gameArea = document.getElementById('gameArea');
+            const el = document.createElement('div');
+            el.className = 'falling-phrase';
+            el.textContent = data.text;
+            el.dataset.category = data.category;
+            el.dataset.y = -50;
+            el.dataset.active = "true";
+
+            const areaWidth = gameArea.offsetWidth;
+            const phraseWidth = 280;
+            const maxX = Math.max(10, areaWidth - phraseWidth - 10);
+            const randomX = 10 + Math.random() * (maxX - 10);
+
+            el.style.left = randomX + 'px';
+            el.style.top = '-80px';
+
+            el.addEventListener('touchstart', handleDragStart, { passive: false });
+            el.addEventListener('touchmove', handleDragMove, { passive: false });
+            el.addEventListener('touchend', handleDragEnd, { passive: false });
+
+            el.addEventListener('mousedown', handleMouseDown);
+
+            gameArea.appendChild(el);
+            activePhrases.push(el);
+            return el;
+        }
+
+        function handleMouseDown(e) {
+            if (!gameRunning) return;
+            e.preventDefault();
+            draggedElement = e.target.closest('.falling-phrase');
+            if (!draggedElement || draggedElement.dataset.active !== "true") return;
+
+            const rect = draggedElement.getBoundingClientRect();
+            dragOffsetX = e.clientX - rect.left;
+            dragOffsetY = e.clientY - rect.top;
+
+            draggedElement.classList.add('dragging');
+
+            document.addEventListener('mousemove', handleMouseMove);
+            document.addEventListener('mouseup', handleMouseUp);
+        }
+
+        function handleMouseMove(e) {
+            if (!draggedElement) return;
+            const x = e.clientX - dragOffsetX;
+            const y = e.clientY - dragOffsetY;
+            draggedElement.style.left = x + 'px';
+            draggedElement.style.top = y + 'px';
+
+            highlightBaskets(e.clientX, e.clientY);
+        }
+
+        function handleMouseUp(e) {
+            if (!draggedElement) return;
+            document.removeEventListener('mousemove', handleMouseMove);
+            document.removeEventListener('mouseup', handleMouseUp);
+
+            draggedElement.classList.remove('dragging');
+            checkDrop(draggedElement, e.clientX, e.clientY);
+            clearBasketHighlights();
+            draggedElement = null;
+        }
+
+        function handleDragStart(e) {
+            if (!gameRunning) return;
+            e.preventDefault();
+            draggedElement = e.target.closest('.falling-phrase');
+            if (!draggedElement || draggedElement.dataset.active !== "true") return;
+
+            const touch = e.touches[0];
+            const rect = draggedElement.getBoundingClientRect();
+            dragOffsetX = touch.clientX - rect.left;
+            dragOffsetY = touch.clientY - rect.top;
+
+            draggedElement.classList.add('dragging');
+        }
+
+        function handleDragMove(e) {
+            if (!draggedElement) return;
+            e.preventDefault();
+            const touch = e.touches[0];
+            const x = touch.clientX - dragOffsetX;
+            const y = touch.clientY - dragOffsetY;
+            draggedElement.style.left = x + 'px';
+            draggedElement.style.top = y + 'px';
+
+            highlightBaskets(touch.clientX, touch.clientY);
+        }
+
+        function handleDragEnd(e) {
+            if (!draggedElement) return;
+            e.preventDefault();
+            const touch = e.changedTouches[0];
+
+            draggedElement.classList.remove('dragging');
+            checkDrop(draggedElement, touch.clientX, touch.clientY);
+            clearBasketHighlights();
+            draggedElement = null;
+        }
+
+        function highlightBaskets(x, y) {
+            const baskets = document.querySelectorAll('.basket');
+            baskets.forEach(basket => {
+                const rect = basket.getBoundingClientRect();
+                if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+                    basket.querySelector('.basket-icon').classList.add('drag-over');
+                } else {
+                    basket.querySelector('.basket-icon').classList.remove('drag-over');
+                }
+            });
+        }
+
+        function clearBasketHighlights() {
+            document.querySelectorAll('.basket-icon').forEach(icon => {
+                icon.classList.remove('drag-over');
+            });
+        }
+
+        function checkDrop(element, x, y) {
+            const baskets = document.querySelectorAll('.basket');
+            let droppedOn = null;
+
+            baskets.forEach(basket => {
+                const rect = basket.getBoundingClientRect();
+                if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+                    droppedOn = basket;
+                }
+            });
+
+            if (droppedOn) {
+                const basketCategory = droppedOn.dataset.category;
+                const phraseCategory = element.dataset.category;
+
+                if (basketCategory === phraseCategory) {
+                    handleCorrect(element, droppedOn);
+                } else {
+                    handleWrong(element, droppedOn);
+                }
+            }
+        }
+
+        function handleCorrect(element, basket) {
+            element.dataset.active = "false";
+            element.classList.add('correct');
+            basket.querySelector('.basket-icon').classList.add('correct-flash');
+
+            score.correct++;
+            updateScoreBoard();
+
+            const countEl = document.getElementById('count-' + basket.dataset.category);
+            countEl.textContent = parseInt(countEl.textContent) + 1;
+
+            showPopup("✅ إجابة صحيحة!", "#2ecc71");
+            createParticles(element);
+
+            setTimeout(() => {
+                element.remove();
+                basket.querySelector('.basket-icon').classList.remove('correct-flash');
+                // Spawn the next phrase immediately after correct answer
+                if (gameRunning) {
+                    spawnNextPhrase();
+                }
+            }, 700);
+        }
+
+        function handleWrong(element, basket) {
+            element.classList.add('wrong');
+            basket.querySelector('.basket-icon').classList.add('wrong-flash');
+
+            score.wrong++;
+            updateScoreBoard();
+
+            showPopup("❌ إجابة خاطئة!", "#e74c3c");
+
+            setTimeout(() => {
+                element.classList.remove('wrong');
+                element.dataset.active = "false";
+                basket.querySelector('.basket-icon').classList.remove('wrong-flash');
+                element.remove();
+                // مباشرةً انزل العبارة التالية
+                if (gameRunning) {
+                    spawnNextPhrase();
+                }
+            }, 700);
+        }
+
+        function showPopup(text, color) {
+            const popup = document.getElementById('messagePopup');
+            popup.textContent = text;
+            popup.style.color = color;
+            popup.classList.add('show');
+            setTimeout(() => popup.classList.remove('show'), 1000);
+        }
+
+        function createParticles(element) {
+            const rect = element.getBoundingClientRect();
+            const colors = ['#2ecc71', '#27ae60', '#a8e6cf', '#f1c40f', '#e67e22'];
+
+            for (let i = 0; i < 8; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = (rect.left + rect.width / 2 + (Math.random() - 0.5) * 60) + 'px';
+                particle.style.top = (rect.top + rect.height / 2 + (Math.random() - 0.5) * 60) + 'px';
+                particle.style.width = (8 + Math.random() * 12) + 'px';
+                particle.style.height = particle.style.width;
+                particle.style.background = colors[Math.floor(Math.random() * colors.length)];
+                document.body.appendChild(particle);
+                setTimeout(() => particle.remove(), 1000);
+            }
+        }
+
+        function animatePhrases() {
+            if (!gameRunning) return;
+
+            const gameHeight = document.getElementById('gameArea').offsetHeight;
+            const baskets = document.querySelectorAll('.basket');
+
+            activePhrases.forEach((el) => {
+                if (el.dataset.active === "false") return;
+
+                let y = parseFloat(el.dataset.y);
+                y += speed;
+                el.dataset.y = y;
+                el.style.top = y + 'px';
+
+                // تحقق إذا لامست العبارة أي سلة أثناء نزولها
+                const elRect = el.getBoundingClientRect();
+                let touchedBasket = null;
+                baskets.forEach(basket => {
+                    const bRect = basket.getBoundingClientRect();
+                    if (
+                        elRect.right > bRect.left &&
+                        elRect.left < bRect.right &&
+                        elRect.bottom > bRect.top &&
+                        elRect.top < bRect.bottom
+                    ) {
+                        touchedBasket = basket;
+                    }
+                });
+
+                if (touchedBasket) {
+                    el.dataset.active = "false";
+                    const basketCategory = touchedBasket.dataset.category;
+                    const phraseCategory = el.dataset.category;
+                    if (basketCategory === phraseCategory) {
+                        handleCorrect(el, touchedBasket);
+                    } else {
+                        handleWrong(el, touchedBasket);
+                    }
+                    return;
+                }
+
+                // سقطت دون ملامسة أي سلة = خطأ
+                if (y > gameHeight + 20) {
+                    el.dataset.active = "false";
+                    el.style.opacity = '0';
+                    el.style.transition = 'opacity 0.5s';
+
+                    score.wrong++;
+                    updateScoreBoard();
+                    showPopup("❌ سقطت دون إجابة!", "#e74c3c");
+
+                    setTimeout(() => {
+                        el.remove();
+                        if (gameRunning) {
+                            spawnNextPhrase();
+                        }
+                    }, 500);
+                }
+            });
+
+            animFrameId = requestAnimationFrame(animatePhrases);
+        }
+
+        function checkGameEnd() {
+            const remaining = document.querySelectorAll('.falling-phrase[data-active="true"]').length;
+            if (remaining === 0 && currentPhraseIndex >= allPhrases.length) {
+                endGame();
+            }
+        }
+
+        function endGame() {
+            gameRunning = false;
+            cancelAnimationFrame(animFrameId);
+
+            const total = score.correct + score.wrong;
+            const percentage = total > 0 ? Math.round((score.correct / total) * 100) : 0;
+
+            const endScreen = document.createElement('div');
+            endScreen.className = 'end-screen';
+            endScreen.id = 'endScreen';
+            endScreen.innerHTML = `
+                <h2>🎉 انتهت اللعبة!</h2>
+                <div class="final-score">
+                    <p>الإجابات الصحيحة: ${score.correct} ✅</p>
+                    <p>الإجابات الخاطئة: ${score.wrong} ❌</p>
+                    <p>النتيجة: ${percentage}%</p>
+                </div>
+                <button class="btn btn-start" onclick="restartGame()">إعادة المحاولة 🔄</button>
+            `;
+            document.body.appendChild(endScreen);
+        }
+
+        function restartGame() {
+            // تصفير كامل وإزالة شاشة النتيجة
+            const endScreen = document.getElementById('endScreen');
+            if (endScreen) endScreen.remove();
+
+            // إزالة أي عبارات متبقية على الشاشة
+            document.querySelectorAll('.falling-phrase').forEach(el => el.remove());
+            activePhrases = [];
+
+            // بدء من جديد
+            startGame();
+        }
+
+    </script>
+</body>
+</html>
